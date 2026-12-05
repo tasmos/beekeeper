@@ -6,10 +6,10 @@
   
   Pulse mapping:
   - 10c → 1 pulse
-  - 20c → 2 pulses
-  - 50c → 5 pulses
-  - 1€  → 10 pulses
-  - 2€  → 20 pulses
+  - 20c → 2-4 pulses
+  - 50c → 5-7 pulses
+  - 1€  → 10-14 pulses
+  - 2€  → 20-25 pulses
 
   ======================================================================
   TASMOTA CONSOLE COMMANDS (prefix: Vending)
@@ -82,7 +82,8 @@ WebServer server(80);
 #define CANCEL_BUTTON_NUMBER   1       // Button number used to cancel vending operation
 
 // ── Shift register module-level state (replaces per-struct arrays) ────────────
-static uint32_t honey_sr_state     = 0;   // current 24-bit output state
+static uint32_t honey_sr_state     = 0;   // 74HC595 module II: 24 relay/lock outputs (coin unlock only)
+static uint32_t honey_led_state    = 0;   // 74HC595 module I : 24 switch-light outputs (box status)
 static int8_t   honey_unlock_bit   = -1;  // which output is currently unlocked (-1 = none)
 static uint32_t honey_unlock_timer = 0;   // TasmotaGlobal.uptime when unlock started
 
@@ -1299,14 +1300,13 @@ static void IRAM_ATTR HoneyVending_PulseISR(void) {
 }
 
 uint32_t PulsesToCents(uint32_t pulses) {
-  switch(pulses) {
-    case 1:  return 10;
-    case 2:  return 20;
-    case 5:  return 50;
-    case 10: return 100;
-    case 20: return 200;
-    default: return 0;
-  }
+  // Ranges tolerate extra pulses from the coin acceptor
+  if (pulses == 1)                  return 10;   // 10 cent
+  if (pulses >= 2  && pulses <= 4)  return 20;   // 20 cent
+  if (pulses >= 5  && pulses <= 7)  return 50;   // 50 cent
+  if (pulses >= 10 && pulses <= 14) return 100;  // 1 euro
+  if (pulses >= 20 && pulses <= 25) return 200;  // 2 euro
+  return 0;
 }
 
 void CentsToEuroString(uint32_t cents, char* buffer, size_t len) {
@@ -1371,10 +1371,12 @@ void HoneyVending_HoneyAvailable(void) {
 
 static void HoneySR_Write(uint32_t bits) {
   honey_sr_state = bits & 0x00FFFFFF;
+  // Chain: ESP → module I (lights) → module II (relays). The first 24 bits shifted end up in module II.
+  uint64_t chain = ((uint64_t)honey_sr_state << HONEY_SR_BITS) | (honey_led_state & 0x00FFFFFF);
   digitalWrite(HONEY_SR_LATCH_PIN, LOW);
-  for (int i = HONEY_SR_BITS - 1; i >= 0; i--) {
+  for (int i = 2 * HONEY_SR_BITS - 1; i >= 0; i--) {
     digitalWrite(HONEY_SR_CLOCK_PIN, LOW);
-    digitalWrite(HONEY_SR_DATA_PIN, (honey_sr_state >> i) & 1);
+    digitalWrite(HONEY_SR_DATA_PIN, (chain >> i) & 1);
     digitalWrite(HONEY_SR_CLOCK_PIN, HIGH);
   }
   digitalWrite(HONEY_SR_LATCH_PIN, HIGH);
@@ -1818,14 +1820,15 @@ void HoneyVending_EverySecond(void) {
     AddLog(LOG_LEVEL_INFO, PSTR("HONEY: Q%d → LOW (locked)"), honey_unlock_bit);
     honey_unlock_bit = -1;
   }
-  // Box LEDs: output N (Q N-1) ON = box N has honey, OFF = box N empty
+  // Switch lights (module I): output N ON = box N has honey, OFF = box N empty
   for (uint8_t i = 0; i < vending.box_count && i < 23; i++) {
-    if (i == honey_unlock_bit) continue;  // don't cut an active unlock pulse short
-    if (vending.box_status[i]) honey_sr_state |=  (1UL << i);
-    else                       honey_sr_state &= ~(1UL << i);
+    if (vending.box_status[i]) honey_led_state |=  (1UL << i);
+    else                       honey_led_state &= ~(1UL << i);
   }
-  //Last PIN 23 blinks every second (this SetBit also writes the LED bits above)
-  HoneySR_SetBit(23, TasmotaGlobal.uptime % 2 == 0);
+  // Module I output 24 blinks every second (heartbeat)
+  if (TasmotaGlobal.uptime % 2 == 0) honey_led_state |=  (1UL << 23);
+  else                               honey_led_state &= ~(1UL << 23);
+  HoneySR_Write(honey_sr_state);  // relays unchanged, lights updated
 }
 
 void HoneyVending_Every250ms(void) {
