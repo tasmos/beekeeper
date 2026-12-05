@@ -79,7 +79,7 @@ WebServer server(80);
 #define HONEY_BOX_COUNT_INDEX 22   // Settings storage index for box count
 #define HONEY_PRICE_INDEX 23       // Settings storage index for box prices
 #define HONEY_PUBLISH_INTERVAL 300000  // 5 minutes in milliseconds
-#define CANCEL_BUTTON_NUMBER   6       // Button number used to cancel vending operation
+#define CANCEL_BUTTON_NUMBER   1       // Button number used to cancel vending operation
 
 // ── Shift register module-level state (replaces per-struct arrays) ────────────
 static uint32_t honey_sr_state     = 0;   // current 24-bit output state
@@ -1283,7 +1283,7 @@ void userLoop() {
 
 // ========== ISR AND COIN DETECTION ==========
 
-void IRAM_ATTR HoneyVending_PulseISR(void) {
+static void IRAM_ATTR HoneyVending_PulseISR(void) {
   uint32_t now = millis();
   
   if (vending.pulse_count > 0 && (now - vending.last_pulse_ms) < PULSE_DEBOUNCE_MS) {
@@ -1586,7 +1586,7 @@ uint16_t MCP23017_ReadButtons(void) {
 
 // Single button action handler — called from Every100ms on debounced edge detection
 void HoneyVending_HandleButtonPress(uint8_t button_number) {
-  uint8_t box_id = button_number;  // button 1 → box 1, button 2 → box 2, etc.
+  uint8_t box_id = button_number - 1;  // button 1 = CANCEL, button 2 → box 1, button 3 → box 2, etc.
 
   AddLog(LOG_LEVEL_INFO, PSTR("BUTTONS: *** Button %d PRESSED ***"), button_number);
 
@@ -1818,7 +1818,13 @@ void HoneyVending_EverySecond(void) {
     AddLog(LOG_LEVEL_INFO, PSTR("HONEY: Q%d → LOW (locked)"), honey_unlock_bit);
     honey_unlock_bit = -1;
   }
-  //Last PIN 23 blinks every second
+  // Box LEDs: output N (Q N-1) ON = box N has honey, OFF = box N empty
+  for (uint8_t i = 0; i < vending.box_count && i < 23; i++) {
+    if (i == honey_unlock_bit) continue;  // don't cut an active unlock pulse short
+    if (vending.box_status[i]) honey_sr_state |=  (1UL << i);
+    else                       honey_sr_state &= ~(1UL << i);
+  }
+  //Last PIN 23 blinks every second (this SetBit also writes the LED bits above)
   HoneySR_SetBit(23, TasmotaGlobal.uptime % 2 == 0);
 }
 
