@@ -135,12 +135,23 @@ jobs:
           body: |
             Beekeeper firmware based on [Tasmota ${{ matrix.tag }}](https://github.com/arendst/Tasmota/releases/tag/${{ matrix.tag }})
 
-            Built automatically. Marked as pre-release until it has been tested on a machine.
+            Pre-release until tested on a machine.
 
-            ## Firmware Files
-            - **tasmota32-beekeeper.bin** – Standard firmware
-            - **tasmota32-beekeeper.bin.gz** – Compressed OTA firmware
-            - **tasmota32-beekeeper.factory.bin** – Factory flash image
+            ## 1. Fresh installation (USB)
+            1. Open https://esp.huhn.me in Chrome or Edge → **Connect** → pick the USB port.
+            2. Address **0x0**, file **tasmota32-beekeeper.factory.bin** → **Program**.
+            3. Join Wi-Fi `beekeeper-XXXX` → http://192.168.4.1 → enter your Wi-Fi.
+
+            ## 2. Upgrade via Tasmota web page
+            `http://<machine-IP>` → **Firmware Upgrade**, then either:
+            - **From this release:** paste into **OTA Url** → **Start upgrade**
+              `https://github.com/tasmos/beekeeper/releases/download/${{ matrix.tag }}/tasmota32-beekeeper.bin.gz`
+            - **From a file:** **Upgrade by file upload** → **tasmota32-beekeeper.bin.gz** → **Start upgrade**
+
+            The default OTA Url installs the release marked **latest**.
+
+            Settings are kept. Never upload `factory.bin` here.
+
           files: |
             tasmotabuild/tasmota32-beekeeper.bin
             tasmotabuild/tasmota32-beekeeper.bin.gz
