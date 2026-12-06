@@ -1463,6 +1463,9 @@ static void Motor_ServoCheck(void) {
 
 void LCD_Init(void) {
   Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
+  // Tasmota 15.4+ LiquidCrystal_I2C talks to the bus through a pointer that
+  // starts empty; without this, lcd.init() crashes (Guru Meditation, LoadProhibited).
+  lcd.setWire(&Wire);
   lcd.init();
   lcd.backlight();
   lcd.clear();
