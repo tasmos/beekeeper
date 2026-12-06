@@ -1,12 +1,15 @@
 name: Mirror Tasmota Release Build
 
+# Every Tasmota release (from v15.2.0 on) gets a matching Beekeeper release.
+# Runs daily; any Tasmota release that has no Beekeeper tag yet is built and released.
+
 on:
   schedule:
     - cron: '0 2 * * *'   # daily at 2:00 UTC
   workflow_dispatch:
     inputs:
       tasmota_tag:
-        description: 'Tasmota tag to build (empty = latest release)'
+        description: 'Build only this Tasmota tag (empty = every missing release)'
         required: false
         default: ''
 
@@ -14,62 +17,91 @@ permissions:
   contents: write  # push tags and create releases
   actions: write   # keep this scheduled workflow enabled
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    name: Mirror Tasmota Tag & Build
+env:
+  FIRST_TASMOTA: v15.2.0   # oldest Tasmota release Beekeeper is built for
 
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    name: Find missing Tasmota releases
+    outputs:
+      tags: ${{ steps.missing.outputs.tags }}
+      newest: ${{ steps.missing.outputs.newest }}
     steps:
-      # 0. GitHub switches off scheduled workflows after 60 days without a commit.
-      #    Re-enabling it on every run resets that timer, so it never goes quiet again.
+      # GitHub switches off scheduled workflows after 60 days without a commit.
+      # Re-enabling it on every run resets that timer, so it never goes quiet again.
       - name: Keep daily schedule enabled
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/daily_beekeeper_build.yml/enable"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # 1. Checkout repository
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0  # needed to fetch all tags
+          fetch-depth: 0  # needed to see all tags
 
-      # 2. Decide whether a build is needed: is there a Beekeeper release for this Tasmota tag yet?
-      - name: Check Latest Tags
+      - name: List Tasmota releases without a Beekeeper release
+        id: missing
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # All published (non-draft, non-pre-release) Tasmota releases
+          gh api --paginate "repos/arendst/Tasmota/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' \
+            | sort -V > tasmota_tags.txt
+          if [ ! -s tasmota_tags.txt ]; then echo "Could not read Tasmota releases"; exit 1; fi
+
+          NEWEST=$(tail -n 1 tasmota_tags.txt)
+          echo "newest=$NEWEST" >> "$GITHUB_OUTPUT"
+
           if [ -n "${{ inputs.tasmota_tag }}" ]; then
-            TASMOTA_TAG="${{ inputs.tasmota_tag }}"
+            CANDIDATES="${{ inputs.tasmota_tag }}"
           else
-            TASMOTA_TAG=$(curl -fsS https://api.github.com/repos/arendst/Tasmota/releases/latest | jq -r '.tag_name')
-          fi
-          if [ -z "$TASMOTA_TAG" ] || [ "$TASMOTA_TAG" = "null" ]; then
-            echo "Could not read the latest Tasmota release"; exit 1
-          fi
-          echo "LATEST_TASMOTA=$TASMOTA_TAG" >> $GITHUB_ENV
-          echo "Tasmota tag: $TASMOTA_TAG"
-
-          if git rev-parse -q --verify "refs/tags/$TASMOTA_TAG" >/dev/null; then
-            echo "Beekeeper $TASMOTA_TAG already exists, nothing to do"
-            echo "BUILD_NEEDED=false" >> $GITHUB_ENV
-          else
-            echo "BUILD_NEEDED=true" >> $GITHUB_ENV
+            # Releases from FIRST_TASMOTA upwards
+            CANDIDATES=$(awk -v first="$FIRST_TASMOTA" '$0 == first {on=1} on' tasmota_tags.txt)
           fi
 
-      # 3. Clone Tasmota & copy custom files
+          MISSING=()
+          for TAG in $CANDIDATES; do
+            if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+              echo "have     $TAG"
+            else
+              echo "missing  $TAG"
+              MISSING+=("$TAG")
+            fi
+          done
+
+          if [ ${#MISSING[@]} -eq 0 ]; then
+            echo "tags=[]" >> "$GITHUB_OUTPUT"
+          else
+            echo "tags=$(printf '%s\n' "${MISSING[@]}" | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: find
+    if: needs.find.outputs.tags != '[]'
+    runs-on: ubuntu-latest
+    name: Build Beekeeper ${{ matrix.tag }}
+    strategy:
+      fail-fast: false   # one failing Tasmota version must not stop the others
+      max-parallel: 1    # release oldest first, one at a time
+      matrix:
+        tag: ${{ fromJSON(needs.find.outputs.tags) }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Clone Tasmota & Copy custom files
-        if: env.BUILD_NEEDED == 'true'
         run: |
-          git clone --depth 1 --branch ${{ env.LATEST_TASMOTA }} https://github.com/arendst/Tasmota.git tasmotabuild
+          git clone --depth 1 --branch ${{ matrix.tag }} https://github.com/arendst/Tasmota.git tasmotabuild
           cp platformio_override.ini tasmotabuild/platformio_override.ini
           cp tasmota/tasmota_xdrv_driver/xdrv_99_honey_wending.ino tasmotabuild/tasmota/tasmota_xdrv_driver/xdrv_99_honey_wending.ino
 
-      # 4. Install DOX CLI
       - name: Setup DOX CLI
-        if: env.BUILD_NEEDED == 'true'
         uses: dopxlab/setup-dox-cli@v1
 
-      # 5. Configure PlatformIO and build
       - name: Configure PlatformIO & Build
-        if: env.BUILD_NEEDED == 'true'
         working-directory: tasmotabuild
         run: |
           dox config pio
@@ -78,32 +110,30 @@ jobs:
           cp .pio/build/tasmota32-beekeeper/firmware.factory.bin tasmota32-beekeeper.factory.bin
           gzip -k tasmota32-beekeeper.bin
 
-      # 6. Upload firmware artifact
       - name: Upload Firmware Artifact
-        if: env.BUILD_NEEDED == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: beekeeper-firmware-${{ env.LATEST_TASMOTA }}
+          name: beekeeper-firmware-${{ matrix.tag }}
           path: |
             tasmotabuild/tasmota32-beekeeper.bin
             tasmotabuild/tasmota32-beekeeper.bin.gz
             tasmotabuild/tasmota32-beekeeper.factory.bin
 
-      # 7. Create the release (this also creates the tag on the current commit).
-      #    It is published as a PRE-RELEASE: boards updating over the air use
-      #    releases/latest, which skips pre-releases, so an untested build never
-      #    reaches a machine by itself. After testing it on a board, edit the
-      #    release on GitHub and tick "Set as the latest release".
+      # Creates the release and its tag on the current commit.
+      # Published as a PRE-RELEASE: boards updating over the air use
+      # releases/latest, which skips pre-releases, so an untested build never
+      # reaches a machine by itself. After testing it on a board, edit the
+      # release on GitHub and tick "Set as the latest release".
       - name: Create Release
-        if: env.BUILD_NEEDED == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ env.LATEST_TASMOTA }}
+          tag_name: ${{ matrix.tag }}
           target_commitish: ${{ github.sha }}
-          name: Beekeeper ${{ env.LATEST_TASMOTA }}
+          name: Beekeeper ${{ matrix.tag }}
           prerelease: true
+          make_latest: false
           body: |
-            Beekeeper firmware based on [Tasmota ${{ env.LATEST_TASMOTA }}](https://github.com/arendst/Tasmota/releases/tag/${{ env.LATEST_TASMOTA }})
+            Beekeeper firmware based on [Tasmota ${{ matrix.tag }}](https://github.com/arendst/Tasmota/releases/tag/${{ matrix.tag }})
 
             Built automatically. Marked as pre-release until it has been tested on a machine.
 
