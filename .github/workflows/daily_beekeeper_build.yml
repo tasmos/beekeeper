@@ -4,57 +4,65 @@ on:
   schedule:
     - cron: '0 2 * * *'   # daily at 2:00 UTC
   workflow_dispatch:
+    inputs:
+      tasmota_tag:
+        description: 'Tasmota tag to build (empty = latest release)'
+        required: false
+        default: ''
 
 permissions:
-  contents: write  # Required to push tags and create releases
-  
+  contents: write  # push tags and create releases
+  actions: write   # keep this scheduled workflow enabled
+
 jobs:
   build:
     runs-on: ubuntu-latest
     name: Mirror Tasmota Tag & Build
 
     steps:
+      # 0. GitHub switches off scheduled workflows after 60 days without a commit.
+      #    Re-enabling it on every run resets that timer, so it never goes quiet again.
+      - name: Keep daily schedule enabled
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/daily_beekeeper_build.yml/enable"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       # 1. Checkout repository
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0  # needed to fetch all tags
 
-      # 2. Check Latest Tags
+      # 2. Decide whether a build is needed: is there a Beekeeper release for this Tasmota tag yet?
       - name: Check Latest Tags
-        id: tags
         run: |
-          # Latest Tasmota tag
-          LATEST_TASMOTA=$(curl -s https://api.github.com/repos/arendst/Tasmota/releases/latest | jq -r '.tag_name')
-          echo "LATEST_TASMOTA=$LATEST_TASMOTA" >> $GITHUB_ENV
-
-          # My latest repo tag (or "none" if no tags)
-          MY_LATEST="none"
-          if git describe --tags --abbrev=0 >/dev/null 2>&1; then
-            MY_LATEST=$(git describe --tags --abbrev=0)
+          if [ -n "${{ inputs.tasmota_tag }}" ]; then
+            TASMOTA_TAG="${{ inputs.tasmota_tag }}"
+          else
+            TASMOTA_TAG=$(curl -fsS https://api.github.com/repos/arendst/Tasmota/releases/latest | jq -r '.tag_name')
           fi
-          echo "MY_LATEST=$MY_LATEST" >> $GITHUB_ENV
+          if [ -z "$TASMOTA_TAG" ] || [ "$TASMOTA_TAG" = "null" ]; then
+            echo "Could not read the latest Tasmota release"; exit 1
+          fi
+          echo "LATEST_TASMOTA=$TASMOTA_TAG" >> $GITHUB_ENV
+          echo "Tasmota tag: $TASMOTA_TAG"
 
-          echo "Latest Tasmota tag: $LATEST_TASMOTA"
-          echo "My latest tag: $MY_LATEST"
-
-          # Decide if build needed
-          if [ "$LATEST_TASMOTA" = "$MY_LATEST" ]; then
+          if git rev-parse -q --verify "refs/tags/$TASMOTA_TAG" >/dev/null; then
+            echo "Beekeeper $TASMOTA_TAG already exists, nothing to do"
             echo "BUILD_NEEDED=false" >> $GITHUB_ENV
           else
             echo "BUILD_NEEDED=true" >> $GITHUB_ENV
           fi
 
-      # 3. Clone Tasmota & Copy custom files (only if build needed)
+      # 3. Clone Tasmota & copy custom files
       - name: Clone Tasmota & Copy custom files
         if: env.BUILD_NEEDED == 'true'
         run: |
           git clone --depth 1 --branch ${{ env.LATEST_TASMOTA }} https://github.com/arendst/Tasmota.git tasmotabuild
-
           cp platformio_override.ini tasmotabuild/platformio_override.ini
           cp tasmota/tasmota_xdrv_driver/xdrv_99_honey_wending.ino tasmotabuild/tasmota/tasmota_xdrv_driver/xdrv_99_honey_wending.ino
 
-      # 4. Install DOX CLI (only if build needed)
+      # 4. Install DOX CLI
       - name: Setup DOX CLI
         if: env.BUILD_NEEDED == 'true'
         uses: dopxlab/setup-dox-cli@v1
@@ -65,10 +73,10 @@ jobs:
         working-directory: tasmotabuild
         run: |
           dox config pio
-          pio run -e tasmota32-beekeeper 
+          pio run -e tasmota32-beekeeper
           cp .pio/build/tasmota32-beekeeper/firmware.bin tasmota32-beekeeper.bin
           cp .pio/build/tasmota32-beekeeper/firmware.factory.bin tasmota32-beekeeper.factory.bin
-          gzip -k tasmota32-beekeeper.bin  # Creates tasmota32-beekeeper.bin.gz, keeps original
+          gzip -k tasmota32-beekeeper.bin
 
       # 6. Upload firmware artifact
       - name: Upload Firmware Artifact
@@ -81,26 +89,23 @@ jobs:
             tasmotabuild/tasmota32-beekeeper.bin.gz
             tasmotabuild/tasmota32-beekeeper.factory.bin
 
-      # 7. Create new tag matching Tasmota tag
-      - name: Tag Repo with Tasmota Version
-        if: env.BUILD_NEEDED == 'true'
-        run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git tag ${{ env.LATEST_TASMOTA }}
-          git push origin ${{ env.LATEST_TASMOTA }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      # 8. Create GitHub Release with firmware files
+      # 7. Create the release (this also creates the tag on the current commit).
+      #    It is published as a PRE-RELEASE: boards updating over the air use
+      #    releases/latest, which skips pre-releases, so an untested build never
+      #    reaches a machine by itself. After testing it on a board, edit the
+      #    release on GitHub and tick "Set as the latest release".
       - name: Create Release
         if: env.BUILD_NEEDED == 'true'
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.LATEST_TASMOTA }}
+          target_commitish: ${{ github.sha }}
           name: Beekeeper ${{ env.LATEST_TASMOTA }}
+          prerelease: true
           body: |
             Beekeeper firmware based on [Tasmota ${{ env.LATEST_TASMOTA }}](https://github.com/arendst/Tasmota/releases/tag/${{ env.LATEST_TASMOTA }})
+
+            Built automatically. Marked as pre-release until it has been tested on a machine.
 
             ## Firmware Files
             - **tasmota32-beekeeper.bin** – Standard firmware
@@ -110,5 +115,3 @@ jobs:
             tasmotabuild/tasmota32-beekeeper.bin
             tasmotabuild/tasmota32-beekeeper.bin.gz
             tasmotabuild/tasmota32-beekeeper.factory.bin
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
