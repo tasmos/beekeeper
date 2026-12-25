@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 590" font-family="Arial, Helvetica, sans-serif" role="img" aria-label="Circuit of the 12-channel board: switches, Cancel and coin acceptor go into the ESP32, which drives locks, lights, button LEDs, servo and LCD">
+<defs><marker id="i" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d6fb8"/></marker><marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c2571a"/></marker><marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b3261e"/></marker></defs>
+<rect width="1100" height="590" rx="10" fill="#fbfcfd"/>
+<text x="30" y="55" font-size="20" font-weight="bold" fill="#1f2933">12-channel board</text><text x="30" y="77" font-size="13" fill="#1f2933">blue = inputs, orange = outputs, red = power</text>
+<rect x="755" y="30" width="130" height="56" rx="8" fill="#ffffff" stroke="#b3261e" stroke-width="2"/>
+<text x="820.0" y="54.0" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2933">12 V power</text>
+<text x="820.0" y="72.0" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2933">plug J1</text>
+<line x1="755" y1="58" x2="650" y2="58" stroke="#b3261e" stroke-width="2.5" marker-end="url(#p)"/>
+<text x="702.5" y="51" font-size="13" text-anchor="middle" fill="#b3261e">12 V</text>
+<rect x="450" y="30" width="200" height="56" rx="8" fill="#ffffff" stroke="#b3261e" stroke-width="2"/>
+<text x="550.0" y="54.0" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2933">5 V converter</text>
+<text x="550.0" y="72.0" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2933">on the board</text>
+<line x1="550" y1="86" x2="550" y2="130" stroke="#b3261e" stroke-width="2.5" marker-end="url(#p)"/>
+<text x="562" y="113" font-size="13" fill="#b3261e">5 V</text>
+<line x1="885" y1="58" x2="935" y2="58" stroke="#b3261e" stroke-width="2.5" marker-end="url(#p)"/>
+<rect x="935" y="30" width="135" height="56" rx="8" fill="#ffffff" stroke="#b3261e" stroke-width="2"/>
+<text x="1002.5" y="54.0" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2933">Locks + lights</text>
+<text x="1002.5" y="72.0" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2933">power</text>
+<rect x="450" y="130" width="200" height="430" rx="8" fill="#eef2f6" stroke="#1f2933" stroke-width="2.5"/>
+<text x="550" y="340" font-size="22" font-weight="bold" text-anchor="middle" fill="#1f2933">ESP32</text><text x="550" y="360" font-size="13" text-anchor="middle" fill="#1f2933">GPIO numbers</text>
+<rect x="30" y="165" width="130" height="80" rx="8" fill="#ffffff" stroke="#1d6fb8" stroke-width="2"/>
+<text x="95.0" y="201.0" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2933">12 switches</text>
+<text x="95.0" y="219.0" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2933">SW1–SW12</text>
+<line x1="160" y1="205" x2="220" y2="205" stroke="#1d6fb8" stroke-width="2.5" marker-end="url(#i)"/>
+<rect x="220" y="165" width="130" height="80" rx="8" fill="#ffffff" stroke="#1d6fb8" stroke-width="2"/>
+<text x="285.0" y="192.0" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2933">Button chip</text>
+<text x="285.0" y="210.0" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2933">MCP23017</text>
+<text x="285.0" y="228.0" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2933">0x26</text>
+<line x1="350" y1="185" x2="450" y2="185" stroke="#1d6fb8" stroke-width="2.5" marker-end="url(#i)" marker-start="url(#i)"/>
+<text x="400.0" y="178" font-size="13" text-anchor="middle" fill="#1d6fb8">SDA</text>
+<text x="460" y="190" font-size="14" font-weight="bold" text-anchor="start" fill="#1f2933">21</text>
+<line x1="350" y1="225" x2="450" y2="225" stroke="#1d6fb8" stroke-width="2.5" marker-end="url(#i)" marker-start="url(#i)"/>
+<text x="400.0" y="218" font-size="13" text-anchor="middle" fill="#1d6fb8">SCL</text>
+<text x="460" y="230" font-size="14" font-weight="bold" text-anchor="start" fill="#1f2933">22</text>
+<rect x="30" y="325" width="130" height="56" rx="8" fill="#ffffff" stroke="#1d6fb8" stroke-width="2"/>
+<text x="95.0" y="349.0" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2933">Cancel button</text>
+<text x="95.0" y="367.0" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2933">plug J8</text>
+<line x1="160" y1="353" x2="450" y2="353" stroke="#1d6fb8" stroke-width="2.5" marker-end="url(#i)"/>
+<text x="305.0" y="346" font-size="13" text-anchor="middle" fill="#1d6fb8">pressed = LOW</text>
+<text x="460" y="358" font-size="14" font-weight="bold" text-anchor="start" fill="#1f2933">35</text>
+<rect x="30" y="460" width="130" height="56" rx="8" fill="#ffffff" stroke="#1d6fb8" stroke-width="2"/>
+<text x="95.0" y="484.0" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2933">Coin acceptor</text>
+<text x="95.0" y="502.0" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2933">plug J4</text>
+<line x1="160" y1="488" x2="450" y2="488" stroke="#1d6fb8" stroke-width="2.5" marker-end="url(#i)"/>
+<text x="305.0" y="481" font-size="13" text-anchor="middle" fill="#1d6fb8">coin pulses</text>
+<text x="460" y="493" font-size="14" font-weight="bold" text-anchor="start" fill="#1f2933">27</text>
+<line x1="650" y1="180" x2="755" y2="180" stroke="#c2571a" stroke-width="2.5" marker-end="url(#o)"/>
+<text x="702.5" y="173" font-size="13" text-anchor="middle" fill="#c2571a">data</text>
+<text x="640" y="185" font-size="14" font-weight="bold" text-anchor="end" fill="#1f2933">23</text>
+<line x1="650" y1="215" x2="755" y2="215" stroke="#c2571a" stroke-width="2.5" marker-end="url(#o)"/>
+<text x="702.5" y="208" font-size="13" text-anchor="middle" fill="#c2571a">clock</text>
+<text x="640" y="220" font-size="14" font-weight="bold" text-anchor="end" fill="#1f2933">18</text>
+<line x1="650" y1="250" x2="755" y2="250" stroke="#c2571a" stroke-width="2.5" marker-end="url(#o)"/>
+<text x="702.5" y="243" font-size="13" text-anchor="middle" fill="#c2571a">latch</text>
+<text x="640" y="255" font-size="14" font-weight="bold" text-anchor="end" fill="#1f2933">5</text>
+<line x1="650" y1="285" x2="755" y2="285" stroke="#c2571a" stroke-width="2.5" marker-end="url(#o)"/>
+<text x="702.5" y="278" font-size="13" text-anchor="middle" fill="#c2571a">outputs on</text>
+<text x="640" y="290" font-size="14" font-weight="bold" text-anchor="end" fill="#1f2933">25</text>
+<rect x="755" y="150" width="130" height="165" rx="8" fill="#ffffff" stroke="#c2571a" stroke-width="2"/>
+<text x="820.0" y="210.5" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2933">5 shift chips</text>
+<text x="820.0" y="228.5" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2933">74HC595</text>
+<text x="820.0" y="246.5" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2933">U2 &gt; U3 &gt; U4</text>
+<text x="820.0" y="264.5" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2933">&gt; U9 &gt; U10</text>
+<line x1="885" y1="173.5" x2="935" y2="173.5" stroke="#c2571a" stroke-width="2.5" marker-end="url(#o)"/>
+<rect x="935" y="150" width="135" height="47" rx="8" fill="#ffffff" stroke="#c2571a" stroke-width="2"/>
+<text x="1002.5" y="169.5" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2933">12 locks</text>
+<text x="1002.5" y="187.5" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2933">LOCK1–LOCK12</text>
+<line x1="885" y1="232.5" x2="935" y2="232.5" stroke="#c2571a" stroke-width="2.5" marker-end="url(#o)"/>
+<rect x="935" y="209" width="135" height="47" rx="8" fill="#ffffff" stroke="#c2571a" stroke-width="2"/>
+<text x="1002.5" y="228.5" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2933">12 lights</text>
+<text x="1002.5" y="246.5" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2933">LIGHT1–LIGHT12</text>
+<line x1="885" y1="291.5" x2="935" y2="291.5" stroke="#c2571a" stroke-width="2.5" marker-end="url(#o)"/>
+<rect x="935" y="268" width="135" height="47" rx="8" fill="#ffffff" stroke="#c2571a" stroke-width="2"/>
+<text x="1002.5" y="287.5" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2933">12 button LEDs</text>
+<text x="1002.5" y="305.5" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2933">SW1–SW12</text>
+<line x1="650" y1="378" x2="890" y2="378" stroke="#c2571a" stroke-width="2.5" marker-end="url(#o)"/>
+<text x="770.0" y="371" font-size="13" text-anchor="middle" fill="#c2571a">signal</text>
+<text x="640" y="383" font-size="14" font-weight="bold" text-anchor="end" fill="#1f2933">26</text>
+<rect x="890" y="350" width="180" height="56" rx="8" fill="#ffffff" stroke="#c2571a" stroke-width="2"/>
+<text x="980.0" y="374.0" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2933">Coin servo</text>
+<text x="980.0" y="392.0" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2933">plug J5</text>
+<line x1="650" y1="468" x2="890" y2="468" stroke="#c2571a" stroke-width="2.5" marker-end="url(#o)" marker-start="url(#o)"/>
+<text x="770.0" y="461" font-size="13" text-anchor="middle" fill="#c2571a">SDA</text>
+<text x="640" y="473" font-size="14" font-weight="bold" text-anchor="end" fill="#1f2933">21</text>
+<line x1="650" y1="508" x2="890" y2="508" stroke="#c2571a" stroke-width="2.5" marker-end="url(#o)" marker-start="url(#o)"/>
+<text x="770.0" y="501" font-size="13" text-anchor="middle" fill="#c2571a">SCL</text>
+<text x="640" y="513" font-size="14" font-weight="bold" text-anchor="end" fill="#1f2933">22</text>
+<rect x="890" y="448" width="180" height="80" rx="8" fill="#ffffff" stroke="#c2571a" stroke-width="2"/>
+<text x="980.0" y="475.0" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2933">LCD 20×4</text>
+<text x="980.0" y="493.0" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2933">plug J6</text>
+<text x="980.0" y="511.0" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2933">0x27</text>
+</svg>

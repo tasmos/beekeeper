@@ -12,5 +12,7 @@
 !tasmota/tasmota_xdrv_driver/xdrv_99_honey_wending.ino
 
 !README.md
+!docs/
+!docs/circuit-12ch.svg
 # Optional: ignore system files
 .DS_Store

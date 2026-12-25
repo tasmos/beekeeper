@@ -69,11 +69,27 @@ WebServer server(80);
 #define HONEY_SR_CHIPS       3                    // 3× 74HC595 = 24 outputs
 #define HONEY_SR_BITS       (HONEY_SR_CHIPS * 8)  // 24 addressable outputs
 
+// ── Board vending-machine-12ch-2027 (build: pio run -e tasmota32-beekeeper-12ch) ──
+#ifdef HONEY_BOARD_12CH
+#define HONEY_SR_ENABLE_PIN 25   // HIGH = 74HC595 outputs on (board keeps them off during boot)
+#define HONEY_CANCEL_PIN    35   // Cancel button, active LOW (pull-up on the board)
+// Index 0 = box 1. Bit 0 = first 74HC595 Q0 ... bit 39 = fifth 74HC595 Q7
+static const uint8_t kLockBit[12]   = {  0,  1,  2,  3,  4,  5,  6,  7,  9, 13, 14, 15 };
+static const uint8_t kButtonLed[12] = { 26, 25, 24, 27, 20, 18, 17, 16,  8, 10, 11, 12 };
+static const uint8_t kBoxLight[12]  = { 39, 38, 37, 36, 35, 34, 33, 31, 30, 29, 28, 19 };
+static const uint8_t kButtonPin[12] = {  8,  9,  6,  5,  4,  3,  2,  1,  0, 12, 13, 14 };  // MCP23017: 0-7 = GPA, 8-15 = GPB
+#endif
+
 #define COIN_TIMEOUT_MS      200   // 200ms between pulses (coins pulse very fast!)
 #define DEFAULT_PRICE_CENTS  500   // Default €5.00 = 500 cents per box
 #define PULSE_DEBOUNCE_MS    5     // 5ms debounce between pulses
+#ifdef HONEY_BOARD_12CH
+#define MAX_HONEY_BOX_COUNT  12
+#define DEFAULT_HONEY_BOX_COUNT 12
+#else
 #define MAX_HONEY_BOX_COUNT  30    // Maximum number of honey boxes (compile-time limit)
 #define DEFAULT_HONEY_BOX_COUNT 5 // Default number of boxes
+#endif
 #define HONEY_SETTINGS_INDEX 20    // Settings storage index for box status
 #define HONEY_TIMESTAMP_INDEX 21   // Settings storage index for timestamps
 #define HONEY_BOX_COUNT_INDEX 22   // Settings storage index for box count
@@ -98,7 +114,11 @@ static uint32_t honey_unlock_timer = 0;   // TasmotaGlobal.uptime when unlock st
 //    RED    (VCC)    → External 5V PSU  (NOT ESP pin!)
 //    ORANGE (Signal) → SERVO_GPIO pin below
 //
+#ifdef HONEY_BOARD_12CH
+#define SERVO_GPIO          26
+#else
 #define SERVO_GPIO          14      // Signal wire → GPIO14 (change as needed)
+#endif
 
 // Physical angles (degrees the DS3218 moves to). Adjust to your coin gate geometry.
 #define PHYS_CENTER_DEG     135     // 135° = true mechanical center
@@ -141,7 +161,11 @@ static bool     coin_servo_active = false;
 #define LCD_COLS          20     // LCD 2004 = 20 columns
 #define LCD_ROWS          4      // LCD 2004 = 4 rows
 
+#ifdef HONEY_BOARD_12CH
+#define MCP23017_I2C_ADDR 0x26
+#else
 #define MCP23017_I2C_ADDR 0x20   // MCP23017 address (A0=A1=A2=GND → 0x20)
+#endif
 // MCP23017 register map
 #define MCP23017_IODIRA   0x00   // Direction register GPA  (1=input, 0=output)
 #define MCP23017_IODIRB   0x01   // Direction register GPB  (1=input, 0=output)
@@ -544,6 +568,8 @@ void HoneyVending_SetBoxCount(uint8_t count) {
     }
   }
   
+  if (vending.selected_box_id > count) CmndVendingReset();  // selected box no longer exists
+
   HoneyVending_SaveBoxCount();
   HoneyVending_SaveStatus();
   HoneyVending_SavePrices();
@@ -1043,7 +1069,7 @@ void CmndVendingDiscovery(void) {
 // Lock control commands 
 void CmndVendingUnlock(void) {
   uint8_t box_id = atoi(XdrvMailbox.data);
-  if (box_id >= 0 && box_id < HONEY_SR_BITS) {
+  if (box_id >= 1 && box_id <= vending.box_count) {
     UnlockBoxKey(box_id);
     Response_P(PSTR("{\"Box\":%d,\"Status\":\"Unlocked\"}"), box_id);
     return;
@@ -1371,10 +1397,22 @@ void HoneyVending_HoneyAvailable(void) {
 
 static void HoneySR_Write(uint32_t bits) {
   honey_sr_state = bits & 0x00FFFFFF;
+#ifdef HONEY_BOARD_12CH
+  const int chain_bits = 40;
+  uint64_t chain = 0;
+  for (uint8_t i = 0; i < 12; i++) {
+    if (honey_sr_state & (1UL << i)) chain |= 1ULL << kLockBit[i];
+    if (i < vending.box_count && vending.box_status[i]) {  // honey inside: button LED + box light on
+      chain |= (1ULL << kButtonLed[i]) | (1ULL << kBoxLight[i]);
+    }
+  }
+#else
+  const int chain_bits = 2 * HONEY_SR_BITS;
   // Chain: ESP → module I (lights) → module II (relays). The first 24 bits shifted end up in module II.
   uint64_t chain = ((uint64_t)honey_sr_state << HONEY_SR_BITS) | (honey_led_state & 0x00FFFFFF);
+#endif
   digitalWrite(HONEY_SR_LATCH_PIN, LOW);
-  for (int i = 2 * HONEY_SR_BITS - 1; i >= 0; i--) {
+  for (int i = chain_bits - 1; i >= 0; i--) {
     digitalWrite(HONEY_SR_CLOCK_PIN, LOW);
     digitalWrite(HONEY_SR_DATA_PIN, (chain >> i) & 1);
     digitalWrite(HONEY_SR_CLOCK_PIN, HIGH);
@@ -1390,8 +1428,10 @@ static void HoneySR_SetBit(uint8_t bit, bool on) {
 }
 
 static void UnlockBoxKey(uint8_t box_id) {
+  if (box_id < 1 || box_id > vending.box_count) return;  // only boxes in use (VendingBoxCount)
   uint8_t bit = box_id - 1; // 1-based is more human-readable (box 1 is Q0, box 2 is Q1, etc.)
 
+  honey_sr_state = 0;  // only one lock at a time: release the previous one
   HoneySR_SetBit(bit, true);
   honey_unlock_bit   = bit;
   honey_unlock_timer = TasmotaGlobal.uptime;
@@ -1406,6 +1446,11 @@ static void ShiftReg_Init(void) {
   digitalWrite(HONEY_SR_CLOCK_PIN, LOW);
   digitalWrite(HONEY_SR_LATCH_PIN, HIGH);
   HoneySR_Write(0);
+#ifdef HONEY_BOARD_12CH
+  pinMode(HONEY_CANCEL_PIN, INPUT);
+  pinMode(HONEY_SR_ENABLE_PIN, OUTPUT);
+  digitalWrite(HONEY_SR_ENABLE_PIN, HIGH);  // registers are clean now, switch outputs on
+#endif
   AddLog(LOG_LEVEL_INFO, PSTR("HONEY: Driver initialized, all outputs LOW"));
 }
 
@@ -1586,7 +1631,18 @@ uint16_t MCP23017_ReadButtons(void) {
   }
   uint8_t gpa = MCP23017_ReadReg(MCP23017_GPIOA);
   uint8_t gpb = MCP23017_ReadReg(MCP23017_GPIOB);
-  return (uint16_t)(gpa | ((uint16_t)gpb << 8));
+  uint16_t raw = (uint16_t)(gpa | ((uint16_t)gpb << 8));
+#ifdef HONEY_BOARD_12CH
+  // Same order as the handler expects: button 1 = Cancel, button 2 = box 1, ...
+  uint16_t ordered = 0xFFFF;
+  if (digitalRead(HONEY_CANCEL_PIN) == LOW) ordered &= ~1;
+  for (uint8_t i = 0; i < 12; i++) {
+    if (!(raw & (1 << kButtonPin[i]))) ordered &= ~(1 << (i + 1));
+  }
+  return ordered;
+#else
+  return raw;
+#endif
 }
 
 // Single button action handler — called from Every100ms on debounced edge detection

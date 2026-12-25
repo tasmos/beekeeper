@@ -1,17 +1,45 @@
 # Beekeeper Honey Vending Machine — Firmware Guide
 
-## Hardware
+## Hardware (existing machine)
 | GPIO | Connected To | Function |
 |------|-------------|----------|
-| GPIO21 | SDA | LCD 1602 + MCP23017 (shared I²C) |
-| GPIO22 | SCL | LCD 1602 + MCP23017 (shared I²C) |
-| GPIO23 | MOSI | 74HC595 SER/DS |
-| GPIO18 | SCK | 74HC595 SRCLK |
-| GPIO4  | SS/CS | 74HC595 RCLK (Latch) |
-| GPIO32 | Digital IN | Coin Acceptor PULSE OUT |
-| GPIO25 | Digital OUT | DRV8825 STEP |
-| GPIO26 | Digital OUT | DRV8825 DIR |
-| GPIO27 | Digital OUT | DRV8825 ENABLE |
+| GPIO21 | SDA | LCD 2004 (0x27) + MCP23017 buttons (0x20), shared I²C |
+| GPIO22 | SCL | LCD 2004 (0x27) + MCP23017 buttons (0x20), shared I²C |
+| GPIO23 | SER/DS | 74HC595 data |
+| GPIO18 | SRCLK | 74HC595 clock |
+| GPIO5  | RCLK | 74HC595 latch |
+| GPIO27 | Digital IN | Coin acceptor pulses |
+| GPIO14 | PWM OUT | DS3218 coin servo signal |
+
+The new 12-channel board uses other pins, see the next section.
+
+---
+
+## 12-channel board (vending-machine-12ch-2027)
+
+![Circuit of the 12-channel board](docs/circuit-12ch.svg)
+
+| Plug | Pin 1 | Pin 2 | Pin 3 | Pin 4 |
+|------|-------|-------|-------|-------|
+| J1 – 12 V power in | GND | +12 V | | |
+| SW1–SW12 – switches | LED + | GND | Switch | |
+| LOCK1–LOCK12 – locks | Lock − | +12 V | | |
+| LIGHT1–LIGHT12 – lights | Light − | Light + | | |
+| J8 – Cancel button | LED + | GND | Switch | |
+| J4 – coin acceptor | Pulse | GND | +12 V | |
+| J5 – coin servo | Signal | +5 V | GND | |
+| J6 – LCD | GND | +5 V | SDA | SCL |
+
+- Jumper **JP1** sets the button LEDs to 12 V or 5 V, jumper **JP2** does the same for the lights.
+- When a box has honey, its button LED and its light are on. When it is empty, both are off.
+- Only one lock opens at a time.
+- Set the number of boxes (1–12) in the Tasmota console: `VendingBoxCount 8`
+
+Build the firmware for this board (do not use it on the older machine, the pins are different):
+
+```bash
+platformio run --environment tasmota32-beekeeper-12ch
+```
 
 ---
 
@@ -118,4 +146,4 @@ After first flash the ESP32 broadcasts its own WiFi access point:
 - `firmware.factory.bin` → **USB first flash only** (contains bootloader + partitions + firmware)
 - `firmware.bin` → **OTA upgrades only** (firmware only, no bootloader)
 - Web flasher requires **Chrome or Edge** — Firefox and Safari do not support Web Serial API
-- GPIO32 has no internal pull-up — uses `INPUT_PULLUP` via GPIO32 (full GPIO pin)
+- The coin input (GPIO27) uses the internal pull-up (`INPUT_PULLUP`)
