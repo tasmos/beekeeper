@@ -14,5 +14,8 @@
 !README.md
 !docs/
 !docs/circuit-12ch.svg
+!pcb/
+!pcb/vending-machine-12ch-2027/
+!pcb/vending-machine-12ch-2027/*
 # Optional: ignore system files
 .DS_Store

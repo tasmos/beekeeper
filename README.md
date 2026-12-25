@@ -35,6 +35,15 @@ The new 12-channel board uses other pins, see the next section.
 - Only one lock opens at a time.
 - Set the number of boxes (1–12) in the Tasmota console: `VendingBoxCount 8`
 
+PCB files (160 × 89 mm) in [`pcb/vending-machine-12ch-2027`](pcb/vending-machine-12ch-2027):
+
+| File | Use |
+|------|-----|
+| `honey12ch-gerber.zip` | Board production (upload to JLCPCB) |
+| `honey12ch-bom.csv` | Parts list for assembly |
+| `honey12ch-cpl.csv` | Part positions for assembly |
+| `12ch-pin-map.json` | Which chip output and input belongs to which box |
+
 Build the firmware for this board (do not use it on the older machine, the pins are different):
 
 ```bash
